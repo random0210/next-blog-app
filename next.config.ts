@@ -1,7 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  allowedDevOrigins: ["10.133.5.211"],
+  cacheComponents: false,
+  devIndicators: false,
   turbopack: {
     rules: {
       "*.css": {
@@ -9,6 +11,16 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
+  },
+  images: {
+    remotePatterns: [
+      { protocol: "https", hostname: "placehold.jp" },
+      {
+        protocol: "https",
+        hostname: "avataaars.io",
+      },
+      { protocol: "https", hostname: "w1980.blob.core.windows.net" }, // ◀ 追加
+    ],
   },
 };
 
