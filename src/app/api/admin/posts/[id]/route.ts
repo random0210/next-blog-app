@@ -8,6 +8,48 @@ type RouteParams = {
   }>;
 };
 
+type RequestBody = {
+  title: string;
+  content: string;
+  coverImageURL: string;
+  categoryIds: string[];
+};
+
+// ▼▼▼ 追加: 記事の更新 (PUT) ▼▼▼
+export const PUT = async (req: NextRequest, routeParams: RouteParams) => {
+  try {
+    const { id } = await routeParams.params;
+    const { title, content, coverImageURL, categoryIds }: RequestBody =
+      await req.json();
+
+    const post: Post = await prisma.post.update({
+      where: { id },
+      data: {
+        title,
+        content,
+        coverImageURL,
+        categories: {
+          deleteMany: {},
+          create: categoryIds.map((categoryId) => ({
+            category: {
+              connect: { id: categoryId },
+            },
+          })),
+        },
+      },
+    });
+
+    return NextResponse.json(post);
+  } catch (error) {
+    console.error(error);
+    return NextResponse.json(
+      { error: "投稿記事の更新に失敗しました" },
+      { status: 500 },
+    );
+  }
+};
+// ▲▲▲ 追加: ここまで ▲▲▲
+
 export const DELETE = async (req: NextRequest, routeParams: RouteParams) => {
   try {
     const { id } = await routeParams.params;
@@ -19,7 +61,7 @@ export const DELETE = async (req: NextRequest, routeParams: RouteParams) => {
     console.error(error);
     return NextResponse.json(
       { error: "投稿記事の削除に失敗しました" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 };

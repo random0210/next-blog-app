@@ -1,10 +1,12 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faSpinner } from "@fortawesome/free-solid-svg-icons";
+import {
+  faSpinner,
+  faTriangleExclamation,
+} from "@fortawesome/free-solid-svg-icons";
 import { cn } from "cn";
 import { Category } from "@/app/_types/Category";
-import { faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
 import Link from "next/link";
 
 // カテゴリをフェッチしたときのレスポンスのデータ型
@@ -27,24 +29,30 @@ const Page: React.FC = () => {
   const [categories, setCategories] = useState<Category[] | null>(null);
 
   // ウェブAPI (/api/categories) からカテゴリの一覧をフェッチする関数の定義
-  const fetchCategories = () =>
-    fetch("/api/categories", { cache: "no-store" })
-      .then(async (response) => {
-        if (!response.ok) throw new Error(String(response.status));
-        const data = (await response.json()) as CategoryApiResponse[];
-        setCategories(data.map(({ id, name }) => ({ id, name })));
-        setFetchErrorMsg(null);
-      })
-      .catch((error: unknown) => {
-        setCategories(null);
-        setFetchErrorMsg(error instanceof Error ? error.message : "カテゴリの取得に失敗しました");
-      })
-      .finally(() => setIsLoading(false));
+  const fetchCategories = useCallback(async () => {
+    try {
+      const response = await fetch("/api/categories", { cache: "no-store" });
+      if (!response.ok) throw new Error(String(response.status));
+      const data = (await response.json()) as CategoryApiResponse[];
+      setCategories(data.map(({ id, name }) => ({ id, name })));
+      setFetchErrorMsg(null);
+    } catch (error: unknown) {
+      setCategories(null);
+      setFetchErrorMsg(
+        error instanceof Error ? error.message : "カテゴリの取得に失敗しました",
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
 
   // コンポーネントがマウントされたとき (初回レンダリングのとき) に1回だけ実行
   useEffect(() => {
-    fetchCategories();
-  }, []);
+    const load = async () => {
+      await fetchCategories();
+    };
+    void load();
+  }, [fetchCategories]);
 
   // カテゴリの名前のバリデーション
   const isValidCategoryName = (name: string): string => {
@@ -68,29 +76,27 @@ const Page: React.FC = () => {
     e.preventDefault(); // これを実行しないと意図せずページがリロードされるので注意
     setIsSubmitting(true);
 
-    // ▼▼ 追加 ウェブAPI (/api/admin/categories) にPOSTリクエストを送信する処理
     try {
-      const requestUrl = "/api/admin/categories";
-      const res = await fetch(requestUrl, {
+      const requestBody = JSON.stringify({ name: newCategoryName });
+      const res = await fetch("/api/admin/categories", {
         method: "POST",
         cache: "no-store",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ name: newCategoryName }),
+        body: requestBody,
       });
 
       if (!res.ok) {
-        throw new Error(`${res.status}: ${res.statusText}`); // -> catch節に移動
+        throw new Error(`${res.status}: ${res.statusText}`);
       }
 
       setNewCategoryName("");
-      setIsLoading(true);
-      await fetchCategories(); // カテゴリの一覧を再取得
+      await fetchCategories(); // 一覧を再取得して画面を更新
     } catch (error) {
       const errorMsg =
         error instanceof Error
-          ? `カテゴリのPOSTリクエストに失敗しました\n${error.message}`
+          ? `カテゴリの作成に失敗しました\n${error.message}`
           : `予期せぬエラーが発生しました\n${error}`;
       console.error(errorMsg);
       window.alert(errorMsg);
@@ -167,7 +173,7 @@ const Page: React.FC = () => {
             className={cn(
               "rounded-md px-5 py-1 font-bold",
               "bg-indigo-500 text-white hover:bg-indigo-600",
-              "disabled:cursor-not-allowed disabled:opacity-50"
+              "disabled:cursor-not-allowed disabled:opacity-50",
             )}
             disabled={
               isSubmitting ||
@@ -196,7 +202,7 @@ const Page: React.FC = () => {
                 key={category.id}
                 className={cn(
                   "rounded-md px-2 py-0.5",
-                  "border border-slate-400 text-slate-500"
+                  "border border-slate-400 text-slate-500",
                 )}
               >
                 <Link href={`/admin/categories/${category.id}`}>

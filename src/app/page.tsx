@@ -5,39 +5,61 @@ import PostSummary from "@/app/_components/PostSummary";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faSpinner } from "@fortawesome/free-solid-svg-icons";
 
+type PostApiResponse = {
+  id: string;
+  title: string;
+  content: string;
+  coverImageURL: string;
+  createdAt: string;
+  categories?: {
+    category: {
+      id: string;
+      name: string;
+    };
+  }[];
+};
+
 const Page: React.FC = () => {
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [fetchError, setFetchError] = useState<string | null>(null);
 
-  // 環境変数から「APIキー」と「エンドポイント」を取得
-  const apiBaseEp = process.env.NEXT_PUBLIC_MICROCMS_BASE_EP!;
-  const apiKey = process.env.NEXT_PUBLIC_MICROCMS_API_KEY!;
-
   useEffect(() => {
     const fetchPosts = async () => {
       try {
-        // microCMS から記事データを取得
-        const requestUrl = `${apiBaseEp}/posts`;
-        const response = await fetch(requestUrl, {
+        const response = await fetch("/api/posts", {
           method: "GET",
           cache: "no-store",
-          headers: {
-            "X-MICROCMS-API-KEY": apiKey,
-          },
         });
         if (!response.ok) {
           throw new Error("データの取得に失敗しました");
         }
-        const data = await response.json();
-        setPosts(data.contents as Post[]);
+        const postResponse = (await response.json()) as PostApiResponse[];
+        setPosts(
+          postResponse.map((rawPost) => ({
+            id: rawPost.id,
+            title: rawPost.title,
+            content: rawPost.content,
+            coverImage: {
+              url: rawPost.coverImageURL,
+              width: 1000,
+              height: 1000,
+            },
+            createdAt: rawPost.createdAt,
+            categories:
+              rawPost.categories?.map((pc) => ({
+                id: pc.category.id,
+                name: pc.category.name,
+              })) ?? [],
+          })),
+        );
       } catch (e) {
         setFetchError(
           e instanceof Error ? e.message : "予期せぬエラーが発生しました",
         );
       }
     };
-    fetchPosts();
-  }, [apiBaseEp, apiKey]);
+    void fetchPosts();
+  }, []);
 
   if (fetchError) {
     return <div>{fetchError}</div>;

@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
-import { useParams } from "next/navigation"; // ◀ 注目
+import { useParams } from "next/navigation";
 
 import type { Post } from "@/app/_types/Post";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -8,6 +8,20 @@ import { faSpinner } from "@fortawesome/free-solid-svg-icons";
 import Image from "next/image";
 
 import DOMPurify from "isomorphic-dompurify";
+
+type PostApiResponse = {
+  id: string;
+  title: string;
+  content: string;
+  coverImageURL: string;
+  createdAt: string;
+  categories?: {
+    category: {
+      id: string;
+      name: string;
+    };
+  }[];
+};
 
 // 投稿記事の詳細表示 /posts/[id]
 const Page: React.FC = () => {
@@ -18,25 +32,34 @@ const Page: React.FC = () => {
   // 動的ルートパラメータから id を取得 （URL:/posts/[id]）
   const { id } = useParams() as { id: string };
 
-  const apiBaseEp = process.env.NEXT_PUBLIC_MICROCMS_BASE_EP!;
-  const apiKey = process.env.NEXT_PUBLIC_MICROCMS_API_KEY!;
-
   useEffect(() => {
     const fetchPost = async () => {
       try {
-        const requestUrl = `${apiBaseEp}/posts/${id}`;
+        const requestUrl = `/api/posts/${id}`;
         const response = await fetch(requestUrl, {
           method: "GET",
           cache: "no-store",
-          headers: {
-            "X-MICROCMS-API-KEY": apiKey,
-          },
         });
         if (!response.ok) {
           throw new Error("データの取得に失敗しました");
         }
-        const data = await response.json();
-        setPost(data as Post);
+        const rawPost = (await response.json()) as PostApiResponse;
+        setPost({
+          id: rawPost.id,
+          title: rawPost.title,
+          content: rawPost.content,
+          coverImage: {
+            url: rawPost.coverImageURL,
+            width: 1000,
+            height: 1000,
+          },
+          createdAt: rawPost.createdAt,
+          categories:
+            rawPost.categories?.map((pc) => ({
+              id: pc.category.id,
+              name: pc.category.name,
+            })) ?? [],
+        });
       } catch (e) {
         setFetchError(
           e instanceof Error ? e.message : "予期せぬエラーが発生しました",
@@ -45,8 +68,8 @@ const Page: React.FC = () => {
         setIsLoading(false);
       }
     };
-    fetchPost();
-  }, [apiBaseEp, apiKey, id]);
+    void fetchPost();
+  }, [id]);
 
   if (fetchError) {
     return <div>{fetchError}</div>;
@@ -82,7 +105,7 @@ const Page: React.FC = () => {
             alt="Example Image"
             width={post.coverImage.width}
             height={post.coverImage.height}
-            preload
+            priority
             className="rounded-xl"
           />
         </div>
